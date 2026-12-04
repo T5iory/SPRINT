@@ -1,10 +1,12 @@
 package itu.webdynamique.framework;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.lang.reflect.Method;
-import java.util.Map;
+import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.Map;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletConfig;
@@ -57,20 +59,32 @@ public class FrontServlet extends HttpServlet {
     protected void processRequest(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
-        response.setContentType("text/plain;charset=UTF-8");
-        PrintWriter out = response.getWriter();
-
         String httpMethod   = request.getMethod().toUpperCase();
         String contextPath  = request.getContextPath();
         String requestedUrl = request.getRequestURI().substring(contextPath.length());
 
         if (requestedUrl.equals("/") || requestedUrl.isEmpty()) {
-            out.println("=== Mappings supportes ===");
-            for (VerbUrl cle : urlMappingMap.keySet()) {
-                out.println(cle + "  ->  " + urlMappingMap.get(cle));
+            requestedUrl = "/";
+        }
+
+        if (requestedUrl.startsWith("/qrcodes/")) {
+            String fileName = requestedUrl.substring("/qrcodes/".length());
+            String realPath = getServletContext().getRealPath("/qrcodes/" + fileName);
+            if (realPath != null && fileName.matches("patient-[0-9]+\\.png")) {
+                File file = new File(realPath);
+                if (file.isFile()) {
+                    response.setContentType("image/png");
+                    response.setContentLengthLong(file.length());
+                    Files.copy(file.toPath(), response.getOutputStream());
+                    return;
+                }
             }
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
+
+        response.setContentType("text/html;charset=UTF-8");
+        PrintWriter out = response.getWriter();
 
         VerbUrl cle = new VerbUrl(requestedUrl, httpMethod);
 
