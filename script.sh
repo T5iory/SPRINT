@@ -1,6 +1,17 @@
 #!/bin/bash
 set -e
 
+# Le javac par defaut est Java 8 : forcer Java 17 s'il est installe,
+# sinon la compilation echoue (String.isBlank, jakarta.servlet, ...).
+javac_major() { javac -version 2>&1 | grep -oE '[0-9]+' | head -1; }
+if [ -x /usr/lib/jvm/java-17-openjdk-amd64/bin/javac ]; then
+    if [ -z "${JAVA_HOME:-}" ] || [ "$(javac_major)" -lt 17 ] 2>/dev/null; then
+        export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+        export PATH="$JAVA_HOME/bin:$PATH"
+    fi
+fi
+echo "Compilation avec : $(javac -version 2>&1) ($JAVA_HOME)"
+
 TOMCAT_HOME="${TOMCAT_HOME:-/home/tsiory/Bureau/programmation/JSP/tomcat/tomcat}"
 SERVLET_JAR="$TOMCAT_HOME/lib/servlet-api.jar"
 MYSQL_CONNECTOR="web dyn/framework/lib/mysql-connector-j-8.0.31.jar"
@@ -21,13 +32,13 @@ fi
 rm -rf "$BIN_DIR" framework.jar test/WEB-INF/classes
 mkdir -p "$BIN_DIR" test/WEB-INF/classes test/WEB-INF/lib
 
-javac -parameters -d "$BIN_DIR" -cp "$SERVLET_JAR:framework/lib/servlet-api.jar" \
+javac -encoding UTF-8 -parameters -d "$BIN_DIR" -cp "$SERVLET_JAR:framework/lib/servlet-api.jar" \
     framework/src/itu/webdynamique/framework/*.java \
     framework/src/itu/webdynamique/framework/annotation/*.java \
     framework/src/itu/webdynamique/framework/util/*.java
 jar -cvf framework.jar -C "$BIN_DIR" .
 
-javac -parameters -d test/WEB-INF/classes \
+javac -encoding UTF-8 -parameters -d test/WEB-INF/classes \
     -cp "framework.jar:$SERVLET_JAR:framework/lib/servlet-api.jar:$MYSQL_CONNECTOR:test/WEB-INF/lib/*" \
     test/src/itu/webdynamique/app/model/*.java \
     test/src/itu/webdynamique/app/service/*.java \

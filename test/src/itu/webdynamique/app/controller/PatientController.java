@@ -22,11 +22,8 @@ import java.util.List;
 public class PatientController {
 
     private final PatientRepository repository = new PatientRepository();
-    private final QrCodeService qrCodeService;
-
-    public PatientController() {
-        this.qrCodeService = new QrCodeService();
-    }
+    private final itu.webdynamique.app.service.QrMessageProducer qrProducer =
+            new itu.webdynamique.app.service.QrMessageProducer();
 
     @AuthRequired(value = "user", roles = {"patient", "medecin"}, redirect = "/login")
     @UrlMapping("/patients")
@@ -68,13 +65,22 @@ public class PatientController {
     public ModelAndView create(Patient patient, HttpServletRequest request) {
         Patient saved = repository.create(patient);
         String qrUrl = buildQrUrl(request, saved.getId());
-        String qrImageUrl = qrCodeService.generate(request.getServletContext(), saved.getId(), qrUrl);
+
+        String message;
+        try {
+            qrProducer.publish(saved, qrUrl);
+            message = "Patient créé avec succès. Message envoye a RabbitMQ : "
+                    + "le programme autonome qr-worker va generer le QR code dans qrcodes/.";
+        } catch (RuntimeException e) {
+            message = "Patient créé, mais RabbitMQ indisponible (" + e.getMessage()
+                    + ") : le QR code sera genere apres relance de RabbitMQ + qr-worker.";
+        }
 
         ModelAndView mv = new ModelAndView();
         mv.setUrl("patient/details");
         mv.setAttribute("patient", saved);
-        mv.setAttribute("qrImageUrl", qrImageUrl);
-        mv.setAttribute("message", "Patient créé avec succès.");
+        mv.setAttribute("qrImageUrl", QrCodeService.buildImageUrl(request.getContextPath(), saved.getId()));
+        mv.setAttribute("message", message);
         mv.setAttribute("role", "medecin");
         return mv;
     }
@@ -100,8 +106,7 @@ public class PatientController {
         mv.setAttribute("patient", patient);
         mv.setAttribute("role", role);
         if (patient != null) {
-            String qrUrl = buildQrUrl(request, patient.getId());
-            mv.setAttribute("qrImageUrl", qrCodeService.generate(request.getServletContext(), patient.getId(), qrUrl));
+            mv.setAttribute("qrImageUrl", QrCodeService.buildImageUrl(request.getContextPath(), patient.getId()));
         }
         return mv;
     }
@@ -114,8 +119,7 @@ public class PatientController {
         mv.setAttribute("patient", patient);
         mv.setAttribute("role", "qr");
         if (patient != null) {
-            String qrUrl = buildQrUrl(request, patient.getId());
-            mv.setAttribute("qrImageUrl", qrCodeService.generate(request.getServletContext(), patient.getId(), qrUrl));
+            mv.setAttribute("qrImageUrl", QrCodeService.buildImageUrl(request.getContextPath(), patient.getId()));
         }
         return mv;
     }
@@ -143,8 +147,8 @@ public class PatientController {
         mv.setAttribute("message", saved == null ? null : "Patient modifié avec succès.");
         mv.setAttribute("role", "medecin");
         if (saved != null) {
-            String qrUrl = buildQrUrl(request, saved.getId());
-            mv.setAttribute("qrImageUrl", qrCodeService.generate(request.getServletContext(), saved.getId(), qrUrl));
+            try { qrProducer.publish(saved, buildQrUrl(request, saved.getId())); } catch (RuntimeException ignored) {}
+            mv.setAttribute("qrImageUrl", QrCodeService.buildImageUrl(request.getContextPath(), saved.getId()));
         }
         return mv;
     }

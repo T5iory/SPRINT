@@ -1,37 +1,18 @@
 package itu.webdynamique.app.service;
 
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.client.j2se.MatrixToImageWriter;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.QRCodeWriter;
-
-import jakarta.servlet.ServletContext;
-import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
+/**
+ * Le QR code n'est plus genere par l'application web :
+ * l'application publique un message RabbitMQ (QrMessageProducer)
+ * et le programme autonome qr-worker genere le PNG dans qrcodes/.
+ * Cette classe ne sert qu'a calculer le nom/URL attendus du fichier.
+ */
 public class QrCodeService {
 
-    public String generate(ServletContext context, int patientId, String qrUrl) {
-        try {
-            String realPath = context.getRealPath("/qrcodes");
-            if (realPath == null) {
-                throw new IllegalStateException("Impossible de déterminer le dossier QR du déploiement");
-            }
+    public static String fileName(int patientId) {
+        return "patient-" + patientId + ".png";
+    }
 
-            Path directory = new File(realPath).toPath();
-            Files.createDirectories(directory);
-
-            String fileName = "patient-" + patientId + ".png";
-            Path file = directory.resolve(fileName);
-
-            QRCodeWriter writer = new QRCodeWriter();
-            BitMatrix matrix = writer.encode(qrUrl, BarcodeFormat.QR_CODE, 280, 280);
-            MatrixToImageWriter.writeToPath(matrix, "PNG", file);
-
-            return context.getContextPath() + "/qrcodes/" + fileName;
-        } catch (Exception e) {
-            throw new RuntimeException("Erreur lors de la génération du QR code", e);
-        }
+    public static String buildImageUrl(String contextPath, int patientId) {
+        return contextPath + "/qrcodes/" + fileName(patientId);
     }
 }

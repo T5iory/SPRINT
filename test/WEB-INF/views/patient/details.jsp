@@ -11,6 +11,7 @@
 </div>
 <div class="qr-zone">
     <h2>QR Code du Patient</h2>
+    <p style="color:#6b7280;font-size:13px">Genere par le programme autonome qr-worker via RabbitMQ (dossier <b>qrcodes/</b>). Si l'image ne s'affiche pas encore, attendre 1-2 s puis rafraichir la page.</p>
     <img src="${qrImageUrl}" alt="QR Code du patient">
     <br>
     <a class="btn" href="${qrImageUrl}" download>Télécharger le QR Code</a>
